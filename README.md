@@ -67,12 +67,12 @@ git push origin main --follow-tags
 
 - `npm test` 与 `npm run build`；
 - `npm run verify:release`；
-- `electron-builder --win nsis --x64 --publish always`；
-- 把安装包、`latest.yml` 和 blockmap 上传到 GitHub Release，并保留 Actions artifact。
+- `electron-builder --win nsis --x64 --publish never` 只构建，不在构建阶段并发上传；
+- 使用 GitHub CLI 一次性创建或更新同一个 Release，上传安装包、`latest.yml` 和 blockmap，并保留 Actions artifact。
 
 发布工作流通过内置 `GITHUB_TOKEN` 发布，已在工作流中声明 `contents: write`。如果企业策略禁止写权限，需要把仓库 **Settings → Actions → General → Workflow permissions** 设为允许读写，或换用拥有 `contents: write` 的 PAT。
 
-不建议在本地手动上传发行版：应用内更新依赖 electron-builder 同时生成的 `latest.yml`、安装包和 blockmap，并依赖同一个 GitHub Release 标签。
+不建议在本地手动上传发行版：应用内更新依赖 electron-builder 同时生成的 `latest.yml`、安装包和 blockmap，并依赖同一个 GitHub Release 标签。工作流不使用 `electron-builder --publish always`，因为 NSIS 构建时它可能并发启动两个 GitHub publisher，争抢创建同一个标签的 Release，导致安装包和 blockmap 被拆到两个 Release；现在由 `gh release create/upload` 在构建完成后统一发布。
 
 更完整的测试矩阵与从 1.0.0 实际升级到 1.0.1 的本地记录见 [验证记录](docs/VERIFICATION.md)。
 

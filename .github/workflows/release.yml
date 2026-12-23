@@ -36,13 +36,37 @@ jobs:
       - name: Check tag and package version
         run: npm run verify:release
 
-      - name: Build installer and publish GitHub Release
-        run: npx electron-builder --win nsis --x64 --publish always
+      - name: Build installer
+        run: npx electron-builder --win nsis --x64 --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      # electron-builder can start two GitHub publishers for NSIS and race to
+      # create duplicate releases. Build only, then publish all assets once.
+      - name: Publish one GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = $env:GITHUB_REF_NAME
+          $exe = "release/OpenGameAssetGenerator-Setup-$version.exe"
+          $latest = "release/latest.yml"
+          $blockmap = "$exe.blockmap"
+          foreach ($file in @($exe, $latest, $blockmap)) {
+            if (-not (Test-Path $file)) { throw "missing release asset: $file" }
+          }
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag $exe $latest $blockmap --title "场景生成器 $version" --notes "Windows x64 安装版。应用每次启动自动检测一次更新，发现新版本后由用户确认下载与安装。"
+          } else {
+            gh release upload $tag $exe $latest $blockmap --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $tag --draft=false --prerelease=false --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
