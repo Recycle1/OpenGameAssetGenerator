@@ -1,0 +1,4 @@
+provider: github
+owner: Recycle1
+repo: OpenGameAssetGenerator
+releaseType: release

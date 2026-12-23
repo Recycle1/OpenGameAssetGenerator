@@ -1,0 +1,20 @@
+[2026-12-23T13:24:31.851Z] [info] [app] started v1.0.1 packaged=true electron=45.8.2
+[2026-12-23T13:24:33.657Z] [info] Checking for update
+[2026-12-23T13:24:33.662Z] [info] Generated new staging user ID: e86d832f-1bd4-5b41-89d6-c2862a12db97
+[2026-12-23T13:24:33.994Z] [error] Error: Error: No published versions on GitHub
+    at newError (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\builder-util-runtime\out\error.js:5:19)
+    at XElement.element (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\builder-util-runtime\out\xml.js:36:40)
+    at GitHubProvider.getLatestVersion (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\electron-updater\out\providers\GitHubProvider.js:48:34)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async NsisUpdater.getUpdateInfoAndProvider (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\electron-updater\out\AppUpdater.js:389:19)
+    at async NsisUpdater.doCheckForUpdates (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\electron-updater\out\AppUpdater.js:402:24)
+    at async UpdateController.check (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\electron\updater.cjs:241:7)
+[2026-12-23T13:24:33.995Z] [error] [updater] GitHub Releases 上还没有可用的更新，请确认正式版与 latest.yml 已发布。
+Error: No published versions on GitHub
+    at newError (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\builder-util-runtime\out\error.js:5:19)
+    at XElement.element (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\builder-util-runtime\out\xml.js:36:40)
+    at GitHubProvider.getLatestVersion (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\electron-updater\out\providers\GitHubProvider.js:48:34)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async NsisUpdater.getUpdateInfoAndProvider (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\electron-updater\out\AppUpdater.js:389:19)
+    at async NsisUpdater.doCheckForUpdates (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\electron-updater\out\AppUpdater.js:402:24)
+    at async UpdateController.check (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\electron\updater.cjs:241:7)

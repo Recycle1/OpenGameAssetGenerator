@@ -1,0 +1,29 @@
+[2026-12-23T13:24:05.300Z] [info] [app] started v1.0.0 packaged=true electron=45.8.2
+[2026-12-23T13:24:07.102Z] [info] Checking for update
+[2026-12-23T13:24:07.107Z] [info] Generated new staging user ID: 52b0ce2f-e302-5d50-bb4e-1a8ce76685fe
+[2026-12-23T13:24:07.121Z] [info] Found version 1.0.1 (url: OpenGameAssetGenerator-Setup-1.0.1.exe)
+[2026-12-23T13:24:07.121Z] [info] [updater] update available: 1.0.1
+[2026-12-23T13:24:10.996Z] [info] Downloading update from OpenGameAssetGenerator-Setup-1.0.1.exe
+[2026-12-23T13:24:10.997Z] [debug] updater cache dir: C:\Users\PC\AppData\Local\scene-generator-update-e2e
+[2026-12-23T13:24:10.999Z] [warn] disableWebInstaller is set to false, you should set it to true if you do not plan on using a web installer. This will default to true in a future version.
+[2026-12-23T13:24:11.000Z] [info] Download block maps (old: "http://127.0.0.1:48765/OpenGameAssetGenerator-Setup-1.0.0.exe.blockmap", new: http://127.0.0.1:48765/OpenGameAssetGenerator-Setup-1.0.1.exe.blockmap)
+[2026-12-23T13:24:11.012Z] [info] No cached blockmap for the old installer, downloading it from "http://127.0.0.1:48765/OpenGameAssetGenerator-Setup-1.0.0.exe.blockmap"
+[2026-12-23T13:24:11.013Z] [error] Cannot download differentially, fallback to full download: Error: Cannot download "http://127.0.0.1/OpenGameAssetGenerator-Setup-1.0.0.exe.blockmap", status 404: Not Found
+    at ClientRequest.<anonymous> (D:\projects\OpenGameAssetGenerator\test-results\installed-app\resources\app.asar\node_modules\builder-util-runtime\out\httpExecutor.js:245:34)
+    at ClientRequest.emit (node:events:514:28)
+    at SimpleURLLoaderWrapper.<anonymous> (node:internal/electron/js2c/browser_init:4:32354)
+    at SimpleURLLoaderWrapper.emit (node:events:514:28)
+[2026-12-23T13:24:12.053Z] [info] New version 1.0.1 has been downloaded to C:\Users\PC\AppData\Local\scene-generator-update-e2e\pending\OpenGameAssetGenerator-Setup-1.0.1.exe
+[2026-12-23T13:24:12.055Z] [info] [updater] downloaded 1.0.1; waiting for user confirmation
+[2026-12-23T13:24:16.126Z] [info] [app] started v1.0.0 packaged=true electron=45.8.2
+[2026-12-23T13:24:17.939Z] [info] Checking for update
+[2026-12-23T13:24:17.952Z] [info] Found version 1.0.1 (url: OpenGameAssetGenerator-Setup-1.0.1.exe)
+[2026-12-23T13:24:17.953Z] [info] [updater] update available: 1.0.1
+[2026-12-23T13:24:18.085Z] [info] Downloading update from OpenGameAssetGenerator-Setup-1.0.1.exe
+[2026-12-23T13:24:18.086Z] [debug] updater cache dir: C:\Users\PC\AppData\Local\scene-generator-update-e2e
+[2026-12-23T13:24:18.299Z] [info] Update has already been downloaded to C:\Users\PC\AppData\Local\scene-generator-update-e2e\pending\OpenGameAssetGenerator-Setup-1.0.1.exe).
+[2026-12-23T13:24:18.300Z] [info] [updater] downloaded 1.0.1; waiting for user confirmation
+[2026-12-23T13:24:18.351Z] [info] [updater] user confirmed install of 1.0.1; restarting
+[2026-12-23T13:24:18.603Z] [info] Install on explicit quitAndInstall
+[2026-12-23T13:24:18.603Z] [info] Install: isSilent: true, isForceRunAfter: true
+[2026-12-23T13:24:18.604Z] [info] Executing: C:\Users\PC\AppData\Local\scene-generator-update-e2e\pending\OpenGameAssetGenerator-Setup-1.0.1.exe with args: --updated,/S,--force-run
