@@ -1,7 +1,7 @@
 {
   "name": "opengameassetgenerator",
   "productName": "场景生成器",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "本地运行的游戏场景资产生成器：绘制布局、导入贴图、导出二维场景与游戏导航数据。",
   "author": "Recycle1",
   "license": "Apache-2.0",
@@ -12,8 +12,10 @@
     "start": "install-electron --no && electron .",
     "dev": "vite",
     "build": "vite build && node scripts/postbuild.mjs",
-    "test": "node --test tests/updater.test.cjs",
+    "test": "node --test tests/updater.test.cjs tests/mcp.test.mjs",
+    "mcp": "node mcp/server.mjs",
     "test:e2e": "install-electron --no && npm run build && node tests/e2e.mjs",
+    "test:mcp-e2e": "install-electron --no && npm run build && node tests/mcp-e2e.mjs",
     "test:packaged": "node tests/packaged-smoke.mjs",
     "verify:release": "node scripts/verify-release.mjs",
     "pack": "npm run build && electron-builder --win nsis --x64 --dir",
@@ -46,10 +48,14 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "mcp/**/*",
       "build/icon.ico",
       "package.json"
     ],
     "asar": true,
+    "asarUnpack": [
+      "mcp/**/*"
+    ],
     "npmRebuild": false,
     "win": {
       "target": [

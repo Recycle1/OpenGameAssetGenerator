@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "场景生成器 MCP",
+    "description": "连接本机场景生成器，让助手读取地图、搭建白模、预览并导出 white.zip。使用前需打开场景生成器桌面应用。",
+    "detail": "docs/DETAIL.md"
+  }
+}

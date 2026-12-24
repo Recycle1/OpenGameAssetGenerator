@@ -13,6 +13,7 @@ const {
 } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const { UpdateController } = require("./updater.cjs");
+const { startMcpBridge } = require("./mcp-bridge.cjs");
 
 const APP_ID = "com.recycle1.scenegenerator";
 const APP_NAME = "场景生成器";
@@ -21,6 +22,7 @@ const DIST_INDEX = path.join(__dirname, "..", "dist", "index.html");
 let mainWindow = null;
 let controller = null;
 let logger = null;
+let mcpBridge = null;
 
 app.setAppUserModelId(APP_ID);
 app.setName(APP_NAME);
@@ -143,6 +145,48 @@ function createWindow() {
   return mainWindow;
 }
 
+async function callRenderer(operation, args) {
+  if (
+    !mainWindow ||
+    mainWindow.isDestroyed() ||
+    mainWindow.webContents.isLoading()
+  ) {
+    throw new Error("场景生成器界面尚未就绪，请稍后重试");
+  }
+  const result = await mainWindow.webContents.executeJavaScript(
+    `window.__ogaMcpBridge?.call(${JSON.stringify(operation)}, ${JSON.stringify(args)})`,
+    true,
+  );
+  if (result === undefined) {
+    throw new Error("场景生成器界面尚未加载 MCP 接口，请刷新页面或重启应用");
+  }
+  return result;
+}
+
+async function startBridge() {
+  if (process.env.OGA_MCP_DISABLE === "1") return;
+  try {
+    const infoFile = path.join(app.getPath("userData"), "mcp-bridge.json");
+    const configuredPort = Number(process.env.OGA_MCP_PORT);
+    mcpBridge = await startMcpBridge({
+      infoFile,
+      call: callRenderer,
+      port:
+        Number.isInteger(configuredPort) &&
+        configuredPort >= 0 &&
+        configuredPort <= 65535
+          ? configuredPort
+          : 0,
+      logger,
+    });
+    logger.info(`[mcp] bridge listening on ${mcpBridge.url}`);
+  } catch (error) {
+    // The editor must stay usable even if another local service blocks the
+    // bridge port or the user-data folder is not writable.
+    logger.warn("[mcp] bridge could not start", error);
+  }
+}
+
 async function bootstrap() {
   Menu.setApplicationMenu(null);
   const userData = app.getPath("userData");
@@ -168,6 +212,7 @@ async function bootstrap() {
   });
   registerIpc();
   createWindow();
+  await startBridge();
 
   // Every launch checks exactly once, shortly after the window opens.
   controller.scheduleAutomaticCheck();
@@ -198,6 +243,7 @@ if (!hasSingleInstanceLock) {
 
   app.on("before-quit", () => {
     controller?.dispose();
+    void mcpBridge?.close();
   });
 
   app.whenReady().then(bootstrap).catch((error) => {

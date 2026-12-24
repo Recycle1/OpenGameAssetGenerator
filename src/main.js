@@ -64,7 +64,7 @@ let floors = new Set(),
 const key = (x, y) => `${x},${y}`;
 const edgeKey = (axis, x, y) => `${axis},${x},${y}`;
 document.querySelector("#app").innerHTML =
-  `<header>Game Asset Generator · 地图资产编辑器</header><main><aside><div id="flow"></div><hr><b>绘制工具</b><div id="tools"></div><button id="erase">擦除：关</button><p>地板：点击或拖动格子。墙体、门洞：点击最近的网格边。擦除独立开关，仅作用于当前工具。墙体拖动锁定直线。滚轮缩放，鼠标中键平移。门洞必须位于已有墙体上。</p><hr><b>几何与视角</b><div id="params"></div><button id="resetRender">重置渲染参数</button><button id="camera">应用相机角度</button><button id="fit">适配视图</button><hr><button id="demo">示例地图</button><button id="clear">清空</button><button id="save">保存 JSON</button><button id="load">载入 JSON</button><input id="file" type="file" accept=".json" hidden><button id="export">原始控制图 ZIP</button><div id="status"></div></aside><section><h3>平面布局</h3><div id="planWrap"><canvas id="plan" width="${N * C}" height="${M * C}"></canvas></div><div><button id="planMinus">−</button><button id="planPlus">＋</button><button id="planFit">适配全部地图</button></div><h3>可复用贴图清单</h3><div id="assets"></div><p style="padding:12px">蓝灰：地板 · 绿：外墙 · 黄：内墙 · 蓝：门洞</p></section><section><h3>3D 正交预览</h3><div id="view"></div><small style="padding:10px">左键旋转 · 滚轮缩放 · 右键平移</small></section></main>`;
+  `<header>Game Asset Generator · 地图资产编辑器</header><main><aside><div id="flow"></div><hr><b>绘制工具</b><div id="tools"></div><button id="erase">擦除：关</button><p>地板：点击或拖动格子。墙体、门洞：点击最近的网格边。擦除独立开关，仅作用于当前工具。墙体拖动锁定直线。滚轮缩放，鼠标中键平移。门洞必须位于已有墙体上。</p><hr><b>几何与视角</b><div id="params"></div><button id="resetRender">重置渲染参数</button><button id="camera">应用相机角度</button><button id="front">正视图</button><button id="fit">适配视图</button><hr><button id="demo">示例地图</button><button id="clear">清空</button><button id="save">保存 JSON</button><button id="load">载入 JSON</button><input id="file" type="file" accept=".json" hidden><button id="export">原始控制图 ZIP</button><div id="status"></div></aside><section><h3>平面布局</h3><div id="planWrap"><canvas id="plan" width="${N * C}" height="${M * C}"></canvas></div><div><button id="planMinus">−</button><button id="planPlus">＋</button><button id="planFit">适配全部地图</button></div><h3>可复用贴图清单</h3><div id="assets"></div><p style="padding:12px">蓝灰：地板 · 绿：外墙 · 黄：内墙 · 蓝：门洞</p></section><section><h3>3D 正交预览</h3><div id="view"></div><small style="padding:10px">左键旋转 · 滚轮缩放 · 右键平移</small></section></main>`;
 const $ = (s) => document.querySelector(s),
   status = (s) => ($("#status").textContent = s);
 for (const [v, t] of [
@@ -96,7 +96,7 @@ const params = [
   ["height", "墙高", 8, 512],
   ["doorW", "门宽", 4, 256],
   ["doorH", "门高", 4, 512],
-  ["elevation", "俯视角", 10, 89],
+  ["elevation", "俯视角", 0, 89],
   ["azimuth", "水平角", -180, 180],
   ["lightX", "光源 X", -2000, 2000],
   ["lightZ", "光源 Z", -2000, 2000],
@@ -157,6 +157,11 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $("#view").append(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
+// Keep the actual camera orientation inside the range the angle inputs allow:
+// top-down (俯视角 89) down to level (俯视角 0), never below the floor.
+controls.minPolarAngle = THREE.MathUtils.degToRad(90 - 89);
+controls.maxPolarAngle = Math.PI / 2;
+let syncingCamera = false;
 scene.add(new THREE.AmbientLight(0xfff1dd, 0.95));
 const light = new THREE.DirectionalLight(0xfff5e5, 1.45);
 light.castShadow = true;
@@ -925,18 +930,45 @@ function applyCamera() {
   const a = THREE.MathUtils.degToRad(cfg.azimuth),
     b = THREE.MathUtils.degToRad(cfg.elevation),
     r = Math.max(2000, camera.far * 0.3);
-  camera.position
-    .copy(controls.target)
-    .add(
-      new THREE.Vector3(
-        Math.sin(a) * Math.cos(b) * r,
-        Math.sin(b) * r,
-        Math.cos(a) * Math.cos(b) * r,
-      ),
-    );
-  camera.lookAt(controls.target);
-  controls.update();
+  syncingCamera = true;
+  try {
+    // Drop leftover OrbitControls inertia; otherwise it would keep rotating
+    // the camera away from the exact angles just applied.
+    const damping = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    camera.position
+      .copy(controls.target)
+      .add(
+        new THREE.Vector3(
+          Math.sin(a) * Math.cos(b) * r,
+          Math.sin(b) * r,
+          Math.cos(a) * Math.cos(b) * r,
+        ),
+      );
+    camera.lookAt(controls.target);
+    controls.update();
+    controls.enableDamping = damping;
+  } finally {
+    syncingCamera = false;
+  }
 }
+// Dragging the preview changes the camera directly. Write those real angles
+// back to the inputs so they (and saved JSON) never show a stale orientation.
+controls.addEventListener("change", () => {
+  if (syncingCamera) return;
+  const v = camera.position.clone().sub(controls.target),
+    d = v.length();
+  if (d < 1e-9) return;
+  const elevation = THREE.MathUtils.radToDeg(
+      Math.asin(THREE.MathUtils.clamp(v.y / d, -1, 1))),
+    azimuth = THREE.MathUtils.radToDeg(Math.atan2(v.x, v.z));
+  cfg.elevation = +THREE.MathUtils.clamp(elevation, 0, 89).toFixed(2);
+  cfg.azimuth = +azimuth.toFixed(2);
+  if (Math.abs(cfg.azimuth) < 0.005) cfg.azimuth = 0;
+  $("#p-elevation").value = cfg.elevation;
+  $("#p-azimuth").value = cfg.azimuth;
+});
 function resize() {
   const v = $("#view"),
     w = Math.max(1, v.clientWidth),
@@ -972,6 +1004,15 @@ function fit() {
   applyCamera();
 }
 $("#camera").onclick = applyCamera;
+$("#front").onclick = () => {
+  cfg.azimuth = 0;
+  cfg.elevation = 0;
+  $("#p-azimuth").value = 0;
+  $("#p-elevation").value = 0;
+  // Centre on half the wall height so the front elevation sits in the frame.
+  controls.target.y = cfg.height / 2;
+  applyCamera();
+};
 $("#fit").onclick = fit;
 function demo() {
   floors.clear();
@@ -1591,16 +1632,19 @@ function show() {
     needs().length +
     " 张已匹配";
 }
-$("#make").onclick = () => {
-  if (!needs().length) {
-    $("#note").textContent = "请先绘制场景";
-    return;
-  }
+function setupStudioCamera() {
   cam = camera.clone();
   cam.updateMatrixWorld();
   const ratio = renderer.domElement.width / renderer.domElement.height;
   W = Math.max(1, Math.round(cfg.resolution * Math.min(1, ratio)));
   H = Math.max(1, Math.round(cfg.resolution / Math.max(1, ratio)));
+}
+$("#make").onclick = () => {
+  if (!needs().length) {
+    $("#note").textContent = "请先绘制场景";
+    return;
+  }
+  setupStudioCamera();
   selected = "scene";
   studio.showModal();
   slots();
@@ -1702,65 +1746,380 @@ $("#files").onchange = () =>
       "\n",
     );
   });
+async function buildPackZip(white) {
+  setupStudioCamera();
+  const zip = new JSZip(),
+    order = layers(),
+    tag = white ? "white" : "scene";
+  for (const id of [...order, ...extras, "scene"]) {
+    if (studio.open) $("#msg").textContent = "正在生成 " + names[id];
+    paint(id, white);
+    const blob = await new Promise((resolve) => out.toBlob(resolve));
+    if (!blob) throw Error("无法编码图片");
+    zip.file(
+      id === "scene"
+        ? tag + ".png"
+        : (extras.includes(id) ? "game/" : "layers/") + id + ".png",
+      blob,
+    );
+  }
+  const n = nav();
+  zip.file("game/navigation.json", JSON.stringify(n));
+  zip.file(
+    "game/WallOverlay.gdshader",
+    shader
+      .replace("wall_rise = 1.0", "wall_rise = " + n.wallRise.toFixed(6))
+      .replace("image_height = 1.0", "image_height = " + H + ".0"),
+  );
+  zip.file("game/使用说明.txt", guide);
+  zip.file("textures.txt", requestText());
+  zip.file("asset-list.json", JSON.stringify(assetData(), null, 2));
+  zip.file("map.json", JSON.stringify(data()));
+  zip.file(
+    "collision.json",
+    JSON.stringify({
+      axes: "world x,z",
+      wallVolumes: wallVolumes(),
+      floors: [...floors],
+      tile: cfg.tile,
+    }),
+  );
+  zip.file(
+    "layers.json",
+    JSON.stringify(
+      {
+        width: W,
+        height: H,
+        bottomToTop: order,
+        projection: cam.projectionMatrix.toArray(),
+        view: cam.matrixWorldInverse.toArray(),
+        blend: "source-over",
+      },
+      null,
+      2,
+    ),
+  );
+  return { zip, tag };
+}
 function pack(white) {
   return run(async () => {
-    const zip = new JSZip(),
-      order = layers(),
-      tag = white ? "white" : "scene";
-    for (const id of [...order, ...extras, "scene"]) {
-      $("#msg").textContent = "正在生成 " + names[id];
-      paint(id, white);
-      const blob = await new Promise((resolve) => out.toBlob(resolve));
-      if (!blob) throw Error("无法编码图片");
-      zip.file(
-        id === "scene"
-          ? tag + ".png"
-          : (extras.includes(id) ? "game/" : "layers/") + id + ".png",
-        blob,
-      );
-    }
-    const n = nav();
-    zip.file("game/navigation.json", JSON.stringify(n));
-    zip.file(
-      "game/WallOverlay.gdshader",
-      shader
-        .replace("wall_rise = 1.0", "wall_rise = " + n.wallRise.toFixed(6))
-        .replace("image_height = 1.0", "image_height = " + H + ".0"),
-    );
-    zip.file("game/使用说明.txt", guide);
-    zip.file("textures.txt", requestText());
-    zip.file("asset-list.json", JSON.stringify(assetData(), null, 2));
-    zip.file("map.json", JSON.stringify(data()));
-    zip.file(
-      "collision.json",
-      JSON.stringify({
-        axes: "world x,z",
-        wallVolumes: wallVolumes(),
-        floors: [...floors],
-        tile: cfg.tile,
-      }),
-    );
-    zip.file(
-      "layers.json",
-      JSON.stringify(
-        {
-          width: W,
-          height: H,
-          bottomToTop: order,
-          projection: cam.projectionMatrix.toArray(),
-          view: cam.matrixWorldInverse.toArray(),
-          blend: "source-over",
-        },
-        null,
-        2,
-      ),
-    );
+    const { zip, tag } = await buildPackZip(white);
     download(await zip.generateAsync({ type: "blob" }), tag + ".zip");
-    $("#msg").textContent = "已生成 " + tag + ".zip";
+    if (studio.open) $("#msg").textContent = "已生成 " + tag + ".zip";
   });
 }
 $("#white").onclick = () => pack(true);
 $("#final").onclick = () => pack(false);
+
+// Local MCP bridge. The Electron main process reaches this small, semantic
+// API instead of clicking the UI. Keep validation here so bad model calls
+// cannot leave the editor in a half-applied state.
+const mcpConfigSpec = Object.fromEntries(
+  params.map(([k, label, min, max]) => [k, { label, min, max }]),
+);
+const MCP_MAX_FLOOR_CELLS = 4096,
+  MCP_MAX_WALLS = 8192,
+  MCP_COORD_LIMIT = 256;
+function normalizeMcpConfig(patch) {
+  if (patch === undefined || patch === null) return {};
+  if (typeof patch !== "object" || Array.isArray(patch))
+    throw Error("config 必须是对象");
+  const normalized = {},
+    unknown = Object.keys(patch).filter((k) => !mcpConfigSpec[k]);
+  if (unknown.length)
+    throw Error("config 含未知字段：" + unknown.join(", "));
+  for (const [k, value] of Object.entries(patch)) {
+    const { label, min, max } = mcpConfigSpec[k];
+    if (typeof value !== "number" || !Number.isFinite(value))
+      throw Error(`config.${k}（${label}）必须是有限数字`);
+    if (value < min || value > max)
+      throw Error(`config.${k}（${label}）必须在 ${min} 到 ${max} 之间`);
+    if (k === "resolution" && !Number.isInteger(value))
+      throw Error("config.resolution 必须是整数");
+    normalized[k] = value;
+  }
+  return normalized;
+}
+function applyMcpConfig(patch, doFit) {
+  const changes = normalizeMcpConfig(patch);
+  const geometryChanged = ["tile", "thick", "height"].some(
+    (k) => k in changes && cfg[k] !== changes[k],
+  );
+  const angleChanged = ["elevation", "azimuth"].some(
+    (k) => k in changes && cfg[k] !== changes[k],
+  );
+  Object.assign(cfg, changes);
+  for (const k of Object.keys(changes)) {
+    const input = document.querySelector("#p-" + k);
+    if (input) input.value = cfg[k];
+  }
+  syncArt();
+  rebuild();
+  draw();
+  if (doFit) {
+    fit();
+    planFit();
+  } else {
+    if (geometryChanged) resize();
+    if (angleChanged) applyCamera();
+  }
+}
+function mcpGetMap() {
+  const b = bounds();
+  let doors = 0;
+  for (const wall of walls.values()) if (wall.door) doors++;
+  return {
+    app: "OpenGameAssetGenerator",
+    summary: {
+      floors: floors.size,
+      walls: walls.size,
+      doors,
+      bounds: b,
+      textureSlots: needs().length,
+    },
+    map: { version: 1, config: { ...cfg }, floors: [...floors], walls: [...walls] },
+    constraints: {
+      maxFloorCells: MCP_MAX_FLOOR_CELLS,
+      maxWallSegments: MCP_MAX_WALLS,
+      coordinateAbsoluteLimit: MCP_COORD_LIMIT,
+      configRanges: mcpConfigSpec,
+    },
+    notes:
+      "floor==[x,z] covers one cell. Walls use axis h (along x at fixed z) or v (along z at fixed x). type is outer or inner. A door is optional on any wall, with w/h in world units.",
+  };
+}
+function parseMcpCell(value, index) {
+  let x, z;
+  if (typeof value === "string") {
+    const match = /^(-?\d+),(-?\d+)$/.exec(value);
+    if (!match) throw Error(`floors[${index}] 不是 x,z 坐标`);
+    x = Number(match[1]);
+    z = Number(match[2]);
+  } else if (Array.isArray(value) && value.length === 2) {
+    [x, z] = value;
+  } else if (value && typeof value === "object" && !Array.isArray(value)) {
+    const unknown = Object.keys(value).filter((k) => k !== "x" && k !== "z");
+    if (unknown.length)
+      throw Error(`floors[${index}] 含未知字段：${unknown.join(", ")}`);
+    x = value.x;
+    z = value.z;
+  } else throw Error(`floors[${index}] 应为 [x,z] 或 "x,z"`);
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(z))
+    throw Error(`floors[${index}] 的 x、z 必须是整数`);
+  if (Math.abs(x) > MCP_COORD_LIMIT || Math.abs(z) > MCP_COORD_LIMIT)
+    throw Error(`floors[${index}] 的坐标超出 ±${MCP_COORD_LIMIT}`);
+  return [x, z];
+}
+function mcpSetLayout(args) {
+  if (!args || typeof args !== "object" || Array.isArray(args))
+    throw Error("参数必须是对象");
+  const unknownArgs = Object.keys(args).filter(
+    (k) => !["floors", "walls", "config", "fit"].includes(k),
+  );
+  if (unknownArgs.length)
+    throw Error("set_layout 含未知参数：" + unknownArgs.join(", "));
+  if (!Array.isArray(args.floors) || !Array.isArray(args.walls))
+    throw Error("floors 和 walls 都必须是数组");
+  if (args.floors.length > MCP_MAX_FLOOR_CELLS)
+    throw Error(`floors 最多 ${MCP_MAX_FLOOR_CELLS} 项`);
+  if (args.walls.length > MCP_MAX_WALLS)
+    throw Error(`walls 最多 ${MCP_MAX_WALLS} 项`);
+  const patch = normalizeMcpConfig(args.config),
+    nextCfg = { ...cfg, ...patch },
+    nextFloors = new Set();
+  for (let i = 0; i < args.floors.length; i++) {
+    const [x, z] = parseMcpCell(args.floors[i], i);
+    nextFloors.add(key(x, z));
+  }
+  const nextWalls = new Map();
+  for (let i = 0; i < args.walls.length; i++) {
+    let item = args.walls[i];
+    // Also accept the canonical saved form: ["h,2,2", {type,door?}].
+    if (
+      Array.isArray(item) &&
+      item.length === 2 &&
+      typeof item[0] === "string" &&
+      item[1] &&
+      typeof item[1] === "object"
+    ) {
+      const [axis, xs, zs] = item[0].split(",");
+      item = { axis, x: Number(xs), z: Number(zs), ...item[1] };
+    }
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      throw Error(`walls[${i}] 必须是对象`);
+    const unknown = Object.keys(item).filter(
+      (k) => !["axis", "x", "z", "type", "door"].includes(k),
+    );
+    if (unknown.length)
+      throw Error(`walls[${i}] 含未知字段：${unknown.join(", ")}`);
+    if (item.axis !== "h" && item.axis !== "v")
+      throw Error(`walls[${i}].axis 只能是 h 或 v`);
+    if (!Number.isSafeInteger(item.x) || !Number.isSafeInteger(item.z))
+      throw Error(`walls[${i}] 的 x、z 必须是整数`);
+    if (Math.abs(item.x) > MCP_COORD_LIMIT || Math.abs(item.z) > MCP_COORD_LIMIT)
+      throw Error(`walls[${i}] 的坐标超出 ±${MCP_COORD_LIMIT}`);
+    if (item.type !== "outer" && item.type !== "inner")
+      throw Error(`walls[${i}].type 只能是 outer 或 inner`);
+    const wallKey = edgeKey(item.axis, item.x, item.z);
+    if (nextWalls.has(wallKey))
+      throw Error(`walls[${i}] 与前面的墙段重复：${wallKey}`);
+    const wall = { type: item.type };
+    if (item.door !== undefined && item.door !== null && item.door !== false) {
+      let door;
+      if (item.door === true) {
+        door = { w: nextCfg.doorW, h: nextCfg.doorH };
+      } else if (typeof item.door === "object" && !Array.isArray(item.door)) {
+        const unknownDoor = Object.keys(item.door).filter(
+          (k) => k !== "w" && k !== "h",
+        );
+        if (unknownDoor.length)
+          throw Error(
+            `walls[${i}].door 含未知字段：${unknownDoor.join(", ")}`,
+          );
+        door = {
+          w: item.door.w === undefined ? nextCfg.doorW : item.door.w,
+          h: item.door.h === undefined ? nextCfg.doorH : item.door.h,
+        };
+      } else throw Error(`walls[${i}].door 必须是 true 或 {w,h}`);
+      if (
+        typeof door.w !== "number" ||
+        !Number.isFinite(door.w) ||
+        door.w <= 0 ||
+        door.w > nextCfg.tile
+      )
+        throw Error(`walls[${i}].door.w 必须大于 0 且不超过 tile`);
+      if (
+        typeof door.h !== "number" ||
+        !Number.isFinite(door.h) ||
+        door.h <= 0 ||
+        door.h > nextCfg.height
+      )
+        throw Error(`walls[${i}].door.h 必须大于 0 且不超过 height`);
+      wall.door = door;
+    }
+    nextWalls.set(wallKey, wall);
+  }
+  if (studio.open) studio.close();
+  Object.assign(cfg, patch);
+  for (const k of Object.keys(patch)) {
+    const input = document.querySelector("#p-" + k);
+    if (input) input.value = cfg[k];
+  }
+  floors = nextFloors;
+  walls = nextWalls;
+  syncArt();
+  draw();
+  rebuild();
+  if (args.fit !== false) {
+    fit();
+    planFit();
+  } else {
+    resize();
+    planFit();
+  }
+  return mcpGetMap();
+}
+function mcpSetConfig(args) {
+  if (!args || typeof args !== "object" || Array.isArray(args))
+    throw Error("参数必须是对象");
+  const unknown = Object.keys(args).filter((k) => k !== "patch" && k !== "fit");
+  if (unknown.length)
+    throw Error("set_config 含未知参数：" + unknown.join(", "));
+  if (!args.patch || typeof args.patch !== "object" || Array.isArray(args.patch))
+    throw Error("patch 必须是配置对象");
+  if (studio.open) studio.close();
+  applyMcpConfig(args.patch, args.fit !== false);
+  return mcpGetMap();
+}
+function mcpRenderPreview(args) {
+  const unknown = Object.keys(args || {}).filter((k) => k !== "max_size");
+  if (unknown.length)
+    throw Error("render_preview 含未知参数：" + unknown.join(", "));
+  const maxSize = args?.max_size === undefined ? 960 : args.max_size;
+  if (!Number.isInteger(maxSize) || maxSize < 128 || maxSize > 2048)
+    throw Error("max_size 必须是 128 到 2048 之间的整数");
+  if (!needs().length) throw Error("当前地图为空，无法渲染预览");
+  const saved = { cam, W, H };
+  try {
+    setupStudioCamera();
+    const scale = Math.min(1, maxSize / Math.max(W, H));
+    W = Math.max(1, Math.round(W * scale));
+    H = Math.max(1, Math.round(H * scale));
+    paint("scene", true);
+    const preview = document.createElement("canvas");
+    preview.width = W;
+    preview.height = H;
+    const g = preview.getContext("2d");
+    g.fillStyle = "#202833";
+    g.fillRect(0, 0, W, H);
+    g.drawImage(out, 0, 0);
+    return {
+      mimeType: "image/png",
+      width: W,
+      height: H,
+      base64: preview.toDataURL("image/png").split(",")[1],
+      note: "白色几何来自当前相机，只用于检查构图与结构。",
+    };
+  } finally {
+    cam = saved.cam;
+    W = saved.W;
+    H = saved.H;
+    if (studio.open) show();
+  }
+}
+async function mcpExportWhitebox(args) {
+  if (args && Object.keys(args).length)
+    throw Error("export_whitebox 不接受参数");
+  if (!needs().length) throw Error("当前地图为空，无法导出白模");
+  if (busy) throw Error("应用正在执行另一个导出，请稍后再试");
+  busy = true;
+  studio.inert = true;
+  try {
+    const { zip } = await buildPackZip(true);
+    const bytes = new Uint8Array(
+      await (await zip.generateAsync({ type: "blob" })).arrayBuffer(),
+    );
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return {
+      mimeType: "application/zip",
+      base64: btoa(binary),
+      bytes: bytes.length,
+      width: W,
+      height: H,
+      files: Object.keys(zip.files).filter((name) => !zip.files[name].dir),
+    };
+  } finally {
+    busy = false;
+    studio.inert = false;
+  }
+}
+const mcpOperations = Object.freeze({
+  get_map: () => mcpGetMap(),
+  set_layout: mcpSetLayout,
+  set_config: mcpSetConfig,
+  render_preview: mcpRenderPreview,
+  export_whitebox: mcpExportWhitebox,
+});
+let mcpQueue = Promise.resolve();
+window.__ogaMcpBridge = Object.freeze({
+  call(operation, args = {}) {
+    const run = mcpQueue.then(async () => {
+      if (busy) throw Error("应用正在执行另一个导出，请稍后再试");
+      if (!Object.prototype.hasOwnProperty.call(mcpOperations, operation))
+        throw Error("未知的 MCP 操作：" + operation);
+      if (!args || typeof args !== "object" || Array.isArray(args))
+        throw Error("参数必须是对象");
+      return mcpOperations[operation](args);
+    });
+    mcpQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  },
+});
 
 demo();
 initUpdaterUi();

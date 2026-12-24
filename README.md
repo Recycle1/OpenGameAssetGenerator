@@ -12,6 +12,7 @@
 - **不静默下载或安装**：检测只会告知有新版本，不会自动下载或安装。用户点击「下载更新」后才下载；下载完成后仍停留在「新版本已下载」，必须再点击「立即重启并安装」才会安装。关闭应用时不会偷偷安装。
 - **失败可恢复**：更新源、校验或网络出错时给出中文说明和「重试」；未确认安装的更新会保持下载状态，下次打开不会自动安装。
 - **离线可用**：地图编辑、贴图导入、白模和场景导出不依赖服务器。只有检测或下载更新时访问 GitHub。
+- **内置本地 MCP 白模接口**：AI 可通过 stdio MCP 读取地图、整体设置布局、调整相机、查看白模预览并导出 `white.zip`，不需要模拟鼠标点击。仅在桌面应用运行时可用，桥接只监听本机回环地址。详见 [本地 MCP 白模接口](docs/MCP.md)。
 
 ## 下载与更新
 
@@ -39,6 +40,7 @@ npm start            # 启动 Electron 桌面开发版（会自动准备 Electro
 npm run dev          # 只在浏览器里开发前端，不启用应用内更新
 npm test             # 自动检测一次、显式确认下载安装、错误映射等单元测试
 npm run test:e2e     # 启动真实 Electron 窗口检查检测入口、更新窗口与 WebGL 图层工作台
+npm run test:mcp-e2e # 真实 Electron + MCP stdio：建白模、取预览、导出并检查 ZIP
 npm run build        # 生成 dist/index.html 和可直接双击的 Offline.html
 npm run dist         # 生成 release/OpenGameAssetGenerator-Setup-1.0.0.exe
 ```

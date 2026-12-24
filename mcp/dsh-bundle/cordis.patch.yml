@@ -1,0 +1,12 @@
+- insert:
+    - id: oga-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: oga
+        transport: stdio
+        command: 'D:\Program Files\nodejs\node.exe'
+        args:
+          - 'D:\projects\OpenGameAssetGenerator\mcp\server.mjs'
+        cwd: 'D:\projects\OpenGameAssetGenerator'
+        startupTimeoutMs: 30000
+        failOnStartupError: true

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Scene generator MCP",
+    "description": "Connects the local scene generator so the assistant can read maps, build whitebox layouts, preview them, and export white.zip. The desktop app must be running.",
+    "detail": "docs/DETAIL.md"
+  }
+}
